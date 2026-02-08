@@ -1,115 +1,83 @@
-# Spotify 함께 듣기 (Spotify Together)
+# 혼자 듣는 음악보다 함께 듣는 즐거움
 
-실시간으로 친구들과 함께 음악을 듣는 웹 애플리케이션
+실시간으로 친구들과 세션을 공유하고, 같은 음악을 동시에 감상하며 대기열을 함께 관리하는 웹 애플리케이션입니다.
 
-## 🚀 빠른 시작
+✨ **주요 기능 (Key Features)**
 
-### 1. 환경 변수 설정
+## 🎧 Core Session
+- **실시간 동기화**: 세션 호스트의 재생 상태를 모든 게스트와 1초 미만의 지연 시간으로 공유합니다.
+- **간편 참여**: 6자리 고유 코드 또는 QR 코드를 통해 친구들을 즉시 초대할 수 있습니다.
+- **Spotify Premium 연동**: 공식 OAuth를 통해 프리미엄 계정 여부를 확인하고 고음질 스트리밍을 지원합니다.
 
-`my-app/.env.local` 파일을 생성하고 다음 변수들을 설정하세요:
+## 🛠 Smart Management
+- **공동 대기열 (Shared Queue)**: 참여자 모두가 곡을 검색하고 추가할 수 있으며, 드래그 앤 드롭으로 순서를 바꿉니다.
+- **실시간 가사 (Synced Lyrics)**: 현재 곡의 가사를 실시간으로 확인하며 함께 따라 부를 수 있습니다.
+- **세션 레포트**: 감상이 끝나면 세션 동안 들었던 곡들의 통계를 한눈에 보여줍니다.
 
-```env
-# NextAuth Configuration
+## 🛠 Tech Stack
+
+| Category | Technology |
+|---|---|
+| Frontend | Next.js 15.1.1 (App Router), React 19 |
+| Language | TypeScript |
+| Styling | Tailwind CSS 4 |
+| Auth | NextAuth.js (Spotify OAuth) |
+| Backend | Supabase (PostgreSQL, Realtime) |
+| Package | pnpm |
+
+## 🚀 Getting Started
+
+### 1. Requirements
+- Node.js 20+
+- pnpm
+- Spotify Developer Account (Client ID/Secret)
+
+### 2. Environment Setup
+`my-app/.env.local` 파일을 생성하고 아래 정보를 입력하세요.
+
+```dotenv
+# NextAuth & Spotify
 NEXTAUTH_URL=http://127.0.0.1:3001
-NEXTAUTH_SECRET=your-secret-here-at-least-32-characters-long
+NEXTAUTH_SECRET=your_secret_key
+SPOTIFY_CLIENT_ID=your_id
+SPOTIFY_CLIENT_SECRET=your_secret
 
-# Spotify OAuth
-SPOTIFY_CLIENT_ID=your-spotify-client-id
-SPOTIFY_CLIENT_SECRET=your-spotify-client-secret
-
-# Supabase
+# Database (Supabase)
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_key
+SUPABASE_SERVICE_ROLE_KEY=your_role_key
 ```
 
-자세한 설정 방법은 [`docs/troubleshooting/ENV_SETUP_GUIDE.md`](docs/troubleshooting/ENV_SETUP_GUIDE.md)를 참조하세요.
+### 3. Database Migration
+Supabase SQL Editor에서 다음 파일들을 순서대로 실행하세요:
+- `supabase-schema.sql` (테이블 생성)
+- `supabase-music-sessions-migration.sql` (세션 로직)
+- `supabase-rls.sql` (보안 정책)
 
-### 2. 데이터베이스 마이그레이션
-
-Supabase Dashboard의 SQL Editor에서 다음 마이그레이션들을 실행하세요:
-
-1. **Users & Accounts 테이블** (필수)
-   - `supabase/migrations/supabase-schema.sql`
-
-2. **Music Sessions 테이블** (필수)
-   - `supabase/migrations/supabase-music-sessions-migration.sql`
-
-3. **RLS 정책** (선택)
-   - `supabase/migrations/supabase-rls.sql`
-
-### 3. 개발 서버 실행
-
+### 4. Run Development
 ```bash
 cd my-app
 pnpm install
-pnpm run dev
+pnpm dev
 ```
 
-http://localhost:3001 에서 애플리케이션에 접속할 수 있습니다.
-
-## 📁 프로젝트 구조
-
-```
-├── my-app/                    # Next.js 애플리케이션
-│   ├── app/                   # App Router 페이지
-│   ├── components/            # React 컴포넌트
-│   ├── lib/                   # 유틸리티 및 서비스
-│   └── types/                 # TypeScript 타입 정의
-├── supabase/                  # Supabase 설정
-│   └── migrations/            # 데이터베이스 마이그레이션
-├── scripts/                   # 유틸리티 스크립트
-├── specs/                     # 기능 명세
-└── docs/                      # 프로젝트 문서
-    └── troubleshooting/       # 트러블슈팅 가이드
+## 📂 Project Structure
+```plaintext
+├── my-app/           # Next.js Application
+│   ├── app/          # App Router (Pages & API)
+│   ├── components/   # Atomic UI Components
+│   ├── lib/          # Utilities (Spotify API, Supabase Client)
+│   └── types/        # Type Definitions
+├── supabase/         # Database Migrations & Schemas
+├── specs/            # Feature Specifications
+└── docs/             # Documentation & Troubleshooting
 ```
 
-## 🛠️ 기술 스택
+## 🆘 Troubleshooting & Docs
+문제가 발생했나요? 상세 가이드를 준비해두었습니다.
+- 🔐 [환경 변수 설정 가이드](docs/troubleshooting/ENV_SETUP_GUIDE.md)
+- 🛰️ [세션 생성 및 동기화 에러](docs/troubleshooting/SESSION_FIX_GUIDE.md)
+- 🛠️ [전체 트러블슈팅 요약](docs/troubleshooting/TROUBLESHOOTING.md)
+- ✍️ [코딩 컨벤션](CLAUDE.md)
 
-- **Frontend**: Next.js 16.1.1, React 19.2.3, TypeScript 5.x
-- **Authentication**: NextAuth.js + Spotify OAuth
-- **Database**: Supabase (PostgreSQL)
-- **Styling**: Tailwind CSS 4
-- **Package Manager**: pnpm
-
-## 📖 주요 기능
-
-### Core Features (MVP)
-- ✅ Spotify OAuth 로그인 + Premium 검증
-- ✅ 세션 생성 및 관리 (6자리 코드)
-- ✅ 게스트 참여 (코드 입력/QR 코드)
-- ✅ 실시간 참여자 동기화
-
-### Advanced Features
-- ✅ 곡 검색 및 대기열 관리
-- ✅ Now Playing (현재 재생 곡 + 프로그레스 바)
-- ✅ Synced Lyrics (실시간 가사 동기화)
-- ✅ 드래그 앤 드롭 대기열 재정렬
-- ✅ Session Report (세션 종료 후 통계)
-- ✅ 세션 설정 (곡 제한, 명시적 콘텐츠 필터)
-
-## 🐛 트러블슈팅
-
-문제가 발생하면 [`docs/troubleshooting/`](docs/troubleshooting/) 폴더의 가이드를 참조하세요:
-
-- **환경 변수 에러**: [`ENV_SETUP_GUIDE.md`](docs/troubleshooting/ENV_SETUP_GUIDE.md)
-- **세션 생성 실패**: [`SESSION_FIX_GUIDE.md`](docs/troubleshooting/SESSION_FIX_GUIDE.md)
-- **UUID 에러**: [`UUID_FIX_GUIDE.md`](docs/troubleshooting/UUID_FIX_GUIDE.md)
-- **Turbopack 버그**: [`TURBOPACK_ENV_FIX.md`](docs/troubleshooting/TURBOPACK_ENV_FIX.md)
-- **전체 해결 가이드**: [`COMPLETE_FIX_SUMMARY.md`](docs/troubleshooting/COMPLETE_FIX_SUMMARY.md)
-
-## 📝 개발 가이드
-
-코딩 컨벤션 및 프로젝트 가이드라인은 [`CLAUDE.md`](CLAUDE.md)를 참조하세요.
-
-## 🤝 기여
-
-프로젝트에 기여하기 전에 다음을 확인하세요:
-
-1. 코딩 스타일 가이드 ([`CLAUDE.md`](CLAUDE.md))
-2. 기능 명세 ([`specs/`](specs/) 폴더)
-3. 트러블슈팅 문서 작성 규칙
-
----
-
-**Last Updated**: 2026-01-15
+Last Updated: 2026-02-08
