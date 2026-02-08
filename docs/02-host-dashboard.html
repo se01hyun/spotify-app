@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpotifySync - Host Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+            background: #121212;
+            color: #ffffff;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            background: #000000;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #282828;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1FDF64;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            padding: 8px 16px;
+            border-radius: 24px;
+            transition: background 0.2s ease;
+        }
+
+        .user-profile:hover {
+            background: #282828;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #1FDF64 0%, #1ed760 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #000000;
+        }
+
+        .user-name {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        /* Main Container */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 32px 24px;
+        }
+
+        /* Welcome Section */
+        .welcome-section {
+            margin-bottom: 40px;
+        }
+
+        .welcome-title {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+        }
+
+        .welcome-subtitle {
+            font-size: 16px;
+            color: #b3b3b3;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #1FDF64;
+            color: #000000;
+            padding: 6px 16px;
+            border-radius: 16px;
+            font-size: 13px;
+            font-weight: 700;
+            margin-top: 12px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: #000000;
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Cards Grid */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-bottom: 40px;
+        }
+
+        .card {
+            background: #181818;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid #282828;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            background: #202020;
+            border-color: #1FDF64;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .card-icon {
+            width: 40px;
+            height: 40px;
+            background: #282828;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .card-content {
+            color: #b3b3b3;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1FDF64;
+            margin: 12px 0 8px 0;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #6a6a6a;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Device Section */
+        .device-section {
+            background: #181818;
+            border-radius: 16px;
+            padding: 32px;
+            border: 1px solid #282828;
+        }
+
+        .section-title {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 24px;
+        }
+
+        .device-list {
+            display: grid;
+            gap: 16px;
+        }
+
+        .device-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #282828;
+            padding: 20px;
+            border-radius: 12px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .device-item:hover {
+            background: #333333;
+            transform: translateX(4px);
+        }
+
+        .device-item.active {
+            border: 2px solid #1FDF64;
+            background: rgba(31, 223, 100, 0.1);
+        }
+
+        .device-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .device-icon {
+            width: 48px;
+            height: 48px;
+            background: #1FDF64;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .device-details h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .device-details p {
+            font-size: 13px;
+            color: #b3b3b3;
+        }
+
+        .device-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #1FDF64;
+        }
+
+        .device-status-dot {
+            width: 8px;
+            height: 8px;
+            background: #1FDF64;
+            border-radius: 50%;
+        }
+
+        /* Action Buttons */
+        .action-buttons {
+            display: flex;
+            gap: 16px;
+            margin-top: 32px;
+        }
+
+        .btn-primary {
+            flex: 1;
+            background: #1FDF64;
+            color: #000000;
+            border: none;
+            border-radius: 500px;
+            padding: 16px 32px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary:hover {
+            background: #1ed760;
+            transform: scale(1.02);
+        }
+
+        .btn-secondary {
+            flex: 1;
+            background: transparent;
+            color: #ffffff;
+            border: 2px solid #535353;
+            border-radius: 500px;
+            padding: 16px 32px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-secondary:hover {
+            border-color: #ffffff;
+            transform: scale(1.02);
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .container {
+                padding: 24px 16px;
+            }
+
+            .welcome-title {
+                font-size: 24px;
+            }
+
+            .cards-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .action-buttons {
+                flex-direction: column;
+            }
+
+            .device-info {
+                gap: 12px;
+            }
+
+            .device-icon {
+                width: 40px;
+                height: 40px;
+                font-size: 20px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header {
+                padding: 12px 16px;
+            }
+
+            .logo {
+                font-size: 20px;
+            }
+
+            .user-name {
+                display: none;
+            }
+
+            .device-section {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="logo">SpotifySync</div>
+        <div class="user-profile">
+            <div class="user-avatar">JH</div>
+            <div class="user-name">정현</div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Welcome Section -->
+        <div class="welcome-section">
+            <h1 class="welcome-title">안녕하세요, 정현님!</h1>
+            <p class="welcome-subtitle">SpotifySync 호스트로 로그인되었습니다</p>
+            <div class="status-badge">
+                <span class="status-dot"></span>
+                Premium Active
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="cards-grid">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">계정 상태</div>
+                    <div class="card-icon">✓</div>
+                </div>
+                <div class="card-content">
+                    <div class="stat-value">Premium</div>
+                    <div class="stat-label">Spotify 구독</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">활성 세션</div>
+                    <div class="card-icon">🎵</div>
+                </div>
+                <div class="card-content">
+                    <div class="stat-value">3</div>
+                    <div class="stat-label">현재 게스트</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">재생 시간</div>
+                    <div class="card-icon">⏱</div>
+                </div>
+                <div class="card-content">
+                    <div class="stat-value">2h 34m</div>
+                    <div class="stat-label">오늘</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Device Section -->
+        <div class="device-section">
+            <h2 class="section-title">재생 디바이스</h2>
+
+            <div class="device-list">
+                <div class="device-item active">
+                    <div class="device-info">
+                        <div class="device-icon">💻</div>
+                        <div class="device-details">
+                            <h3>MacBook Pro</h3>
+                            <p>Spotify Web Player</p>
+                        </div>
+                    </div>
+                    <div class="device-status">
+                        <span class="device-status-dot"></span>
+                        재생 중
+                    </div>
+                </div>
+
+                <div class="device-item">
+                    <div class="device-info">
+                        <div class="device-icon" style="background: #535353;">📱</div>
+                        <div class="device-details">
+                            <h3>iPhone 15</h3>
+                            <p>Spotify Mobile App</p>
+                        </div>
+                    </div>
+                    <div class="device-status" style="color: #b3b3b3;">
+                        <span class="device-status-dot" style="background: #535353;"></span>
+                        대기 중
+                    </div>
+                </div>
+
+                <div class="device-item">
+                    <div class="device-info">
+                        <div class="device-icon" style="background: #535353;">🔊</div>
+                        <div class="device-details">
+                            <h3>Living Room Speaker</h3>
+                            <p>Spotify Connect</p>
+                        </div>
+                    </div>
+                    <div class="device-status" style="color: #b3b3b3;">
+                        <span class="device-status-dot" style="background: #535353;"></span>
+                        대기 중
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn-primary" onclick="startSession()">
+                    세션 시작하기
+                </button>
+                <button class="btn-secondary" onclick="refreshDevices()">
+                    디바이스 새로고침
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function startSession() {
+            console.log('Starting SpotifySync session...');
+            alert('세션이 시작되었습니다!');
+        }
+
+        function refreshDevices() {
+            console.log('Refreshing devices...');
+            alert('디바이스를 새로고침하고 있습니다...');
+        }
+    </script>
+</body>
+</html>

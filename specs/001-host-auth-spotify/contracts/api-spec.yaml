@@ -1,0 +1,517 @@
+openapi: 3.1.0
+info:
+  title: SpotifySync Host Authentication API
+  version: 1.0.0
+  description: |
+    API specification for host authentication and Spotify integration.
+    This feature enables hosts to authenticate with Spotify OAuth 2.0,
+    verify Premium status, and manage active devices.
+  contact:
+    name: SpotifySync Development Team
+
+servers:
+  - url: http://localhost:3000/api
+    description: Development server
+  - url: https://spotifysync.app/api
+    description: Production server
+
+tags:
+  - name: Authentication
+    description: OAuth and session management endpoints
+  - name: Profile
+    description: User profile and account information
+  - name: Devices
+    description: Spotify device detection and management
+
+paths:
+  /auth/signin:
+    post:
+      tags:
+        - Authentication
+      summary: Initiate Spotify OAuth flow
+      description: |
+        Redirects user to Spotify OAuth authorization page.
+        Handled by NextAuth.js internally.
+      operationId: initiateOAuth
+      responses:
+        '302':
+          description: Redirect to Spotify OAuth page
+          headers:
+            Location:
+              schema:
+                type: string
+                example: https://accounts.spotify.com/authorize?client_id=...
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/callback/spotify:
+    get:
+      tags:
+        - Authentication
+      summary: OAuth callback endpoint
+      description: |
+        Spotify redirects here after user authorization.
+        Exchanges authorization code for access/refresh tokens.
+        Handled by NextAuth.js internally.
+      operationId: oauthCallback
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Authorization code from Spotify
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+          description: CSRF protection state parameter
+      responses:
+        '302':
+          description: Redirect to application after successful auth
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /profile
+            Set-Cookie:
+              schema:
+                type: string
+                example: next-auth.session-token=...; HttpOnly; Secure; SameSite=Lax
+        '400':
+          description: Invalid authorization code or state mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/signout:
+    post:
+      tags:
+        - Authentication
+      summary: Sign out current user
+      description: |
+        Invalidates the user's session and clears cookies.
+        Handled by NextAuth.js internally.
+      operationId: signOut
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Successfully signed out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    example: /login
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/session:
+    get:
+      tags:
+        - Authentication
+      summary: Get current session
+      description: |
+        Returns the current authenticated session with user info and tokens.
+        Handled by NextAuth.js internally.
+      operationId: getSession
+      responses:
+        '200':
+          description: Current session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session:
+                    type: null
+
+  /spotify/profile:
+    get:
+      tags:
+        - Profile
+      summary: Get host profile from Spotify
+      description: |
+        Fetches the authenticated user's Spotify profile including
+        display name, email, profile image, and Premium status.
+        Data is retrieved fresh from Spotify API (not cached).
+      operationId: getProfile
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpotifyProfile'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Token expired or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: TOKEN_EXPIRED
+                message: Your session has expired. Please sign in again.
+        '429':
+          description: Spotify API rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: RATE_LIMIT_EXCEEDED
+                message: Too many requests. Please wait a moment.
+        '500':
+          description: Spotify API error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /spotify/verify-premium:
+    get:
+      tags:
+        - Profile
+      summary: Verify Premium subscription status
+      description: |
+        Checks if the authenticated user has an active Spotify Premium subscription.
+        This endpoint should be called before allowing session creation or playback control.
+      operationId: verifyPremium
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Premium status verified
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - is_premium
+                  - product
+                properties:
+                  is_premium:
+                    type: boolean
+                    description: Whether user has Premium subscription
+                  product:
+                    type: string
+                    enum: [premium, free, open]
+                    description: Spotify account tier
+                  message:
+                    type: string
+                    description: User-facing message if not premium
+                    example: Spotify Premium is required to host sessions. Please upgrade your account.
+              examples:
+                premium:
+                  value:
+                    is_premium: true
+                    product: premium
+                free:
+                  value:
+                    is_premium: false
+                    product: free
+                    message: Spotify Premium is required to host sessions. Please upgrade your account.
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Verification failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /spotify/devices:
+    get:
+      tags:
+        - Devices
+      summary: List available Spotify devices
+      description: |
+        Retrieves all Spotify devices associated with the user's account,
+        including their active status. Used for device selection and
+        detecting if user has any active playback devices.
+      operationId: getDevices
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Device list retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - devices
+                  - has_active_device
+                properties:
+                  devices:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SpotifyDevice'
+                  has_active_device:
+                    type: boolean
+                    description: Whether any device is currently active
+                  active_device:
+                    allOf:
+                      - $ref: '#/components/schemas/SpotifyDevice'
+                    nullable: true
+                    description: The currently active device (if any)
+              examples:
+                active:
+                  value:
+                    devices:
+                      - id: abc123
+                        name: John's iPhone
+                        type: Smartphone
+                        is_active: true
+                        volume_percent: 75
+                      - id: def456
+                        name: Living Room Speaker
+                        type: Speaker
+                        is_active: false
+                        volume_percent: 50
+                    has_active_device: true
+                    active_device:
+                      id: abc123
+                      name: John's iPhone
+                      type: Smartphone
+                      is_active: true
+                      volume_percent: 75
+                no_devices:
+                  value:
+                    devices: []
+                    has_active_device: false
+                    active_device: null
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No devices found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: NO_DEVICES_FOUND
+                message: No Spotify devices detected. Please open Spotify on your phone, computer, or speaker.
+                action: SHOW_DEVICE_GUIDE
+        '500':
+          description: Failed to retrieve devices
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: next-auth.session-token
+      description: NextAuth.js session cookie (httpOnly)
+
+  schemas:
+    Session:
+      type: object
+      required:
+        - user
+        - expires
+      properties:
+        user:
+          type: object
+          required:
+            - id
+            - spotify_user_id
+          properties:
+            id:
+              type: string
+              format: uuid
+              description: Internal user ID
+              example: 550e8400-e29b-41d4-a716-446655440000
+            spotify_user_id:
+              type: string
+              description: Spotify user ID
+              example: 1234567890
+            email:
+              type: string
+              format: email
+              nullable: true
+              example: user@example.com
+        expires:
+          type: string
+          format: date-time
+          description: Session expiration timestamp
+          example: '2026-02-13T00:00:00.000Z'
+        access_token:
+          type: string
+          description: Spotify access token (not exposed to client)
+          writeOnly: true
+        error:
+          type: string
+          nullable: true
+          description: Error message if token refresh failed
+          enum: [RefreshAccessTokenError]
+
+    SpotifyProfile:
+      type: object
+      required:
+        - id
+        - display_name
+        - email
+        - product
+        - is_premium
+      properties:
+        id:
+          type: string
+          description: Spotify user ID
+          example: 1234567890
+        display_name:
+          type: string
+          description: User's display name on Spotify
+          example: John Doe
+        email:
+          type: string
+          format: email
+          description: User's email address
+          example: john.doe@example.com
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              url:
+                type: string
+                format: uri
+                description: Profile image URL
+              height:
+                type: integer
+                nullable: true
+                description: Image height in pixels
+              width:
+                type: integer
+                nullable: true
+                description: Image width in pixels
+          description: User's profile images (highest resolution first)
+        product:
+          type: string
+          enum: [premium, free, open]
+          description: Spotify account tier
+          example: premium
+        is_premium:
+          type: boolean
+          description: Whether user has Premium subscription
+          example: true
+        country:
+          type: string
+          description: User's country code (ISO 3166-1 alpha-2)
+          example: US
+        spotify_url:
+          type: string
+          format: uri
+          description: Link to user's Spotify profile
+          example: https://open.spotify.com/user/1234567890
+
+    SpotifyDevice:
+      type: object
+      required:
+        - name
+        - type
+        - is_active
+      properties:
+        id:
+          type: string
+          nullable: true
+          description: Device ID (null for restricted devices)
+          example: abc123def456
+        name:
+          type: string
+          description: Device name
+          example: John's iPhone
+        type:
+          type: string
+          enum: [Computer, Smartphone, Speaker, TV, Unknown]
+          description: Device type
+          example: Smartphone
+        is_active:
+          type: boolean
+          description: Whether this device is currently active
+          example: true
+        is_private_session:
+          type: boolean
+          description: Whether device is in private session
+          example: false
+        is_restricted:
+          type: boolean
+          description: Whether device is restricted (Web API playback not supported)
+          example: false
+        volume_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: Current volume percentage (null if restricted)
+          example: 75
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error code for programmatic handling
+          example: NOT_PREMIUM
+        message:
+          type: string
+          description: Human-readable error message
+          example: Spotify Premium is required to host sessions.
+        action:
+          type: string
+          nullable: true
+          description: Suggested action to resolve error
+          enum:
+            - SHOW_DEVICE_GUIDE
+            - SHOW_DEVICE_SELECTOR
+            - SHOW_UPGRADE_PROMPT
+            - RETRY
+            - SIGN_IN_AGAIN
+          example: SHOW_UPGRADE_PROMPT
+        details:
+          type: object
+          nullable: true
+          description: Additional error details
+          additionalProperties: true

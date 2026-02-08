@@ -1,0 +1,629 @@
+openapi: 3.1.0
+info:
+  title: Session Management & Guest Access API
+  version: 1.0.0
+  description: |
+    API for managing music sharing sessions and guest access.
+    Part of SpotifySync application (Feature 002-session-guest).
+
+servers:
+  - url: http://localhost:3001
+    description: Development server
+  - url: https://spotifysync.app
+    description: Production server
+
+tags:
+  - name: Sessions
+    description: Session management for hosts
+  - name: Participants
+    description: Participant management
+  - name: Guest
+    description: Guest access endpoints
+
+paths:
+  /api/sessions:
+    post:
+      tags: [Sessions]
+      summary: Create a new session
+      description: Creates a new music sharing session. Host must be authenticated.
+      operationId: createSession
+      security:
+        - nextAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nickname:
+                  type: string
+                  minLength: 2
+                  maxLength: 20
+                  description: Host's display name in the session
+                  example: "DJ 현"
+      responses:
+        '201':
+          description: Session created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionWithParticipants'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: NICKNAME_TOO_SHORT
+                message: 닉네임은 2자 이상이어야 합니다
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: UNAUTHORIZED
+                message: 로그인이 필요합니다
+        '409':
+          description: Host already has active session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorWithSession'
+              example:
+                error: ACTIVE_SESSION_EXISTS
+                message: 이미 활성 세션이 있습니다
+                session:
+                  id: "550e8400-e29b-41d4-a716-446655440000"
+                  code: "ABC123"
+
+    get:
+      tags: [Sessions]
+      summary: List host's sessions
+      description: Returns all sessions created by the authenticated host.
+      operationId: listSessions
+      security:
+        - nextAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, ended, all]
+            default: all
+          description: Filter by session status
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Maximum number of sessions to return
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of sessions to skip
+      responses:
+        '200':
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SessionSummary'
+                  total:
+                    type: integer
+                    example: 42
+                  limit:
+                    type: integer
+                    example: 20
+                  offset:
+                    type: integer
+                    example: 0
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/sessions/validate:
+    get:
+      tags: [Guest]
+      summary: Validate session code
+      description: |
+        Validates a session join code without joining.
+        Returns session info if valid.
+      operationId: validateSessionCode
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-HJ-NP-Z2-9]{6}$
+            example: ABC123
+          description: 6-character session code
+      responses:
+        '200':
+          description: Valid session code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                    example: true
+                  session:
+                    $ref: '#/components/schemas/SessionPublicInfo'
+        '400':
+          description: Invalid code format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: INVALID_CODE
+                message: 유효하지 않은 코드 형식입니다
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: SESSION_NOT_FOUND
+                message: 세션을 찾을 수 없습니다
+
+  /api/sessions/{sessionId}:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+
+    get:
+      tags: [Sessions]
+      summary: Get session details
+      description: Returns detailed session information including participants.
+      operationId: getSession
+      security:
+        - nextAuth: []
+        - guestId: []
+      responses:
+        '200':
+          description: Session details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionWithParticipants'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Session has ended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: SESSION_ENDED
+                message: 세션이 종료되었습니다
+
+    delete:
+      tags: [Sessions]
+      summary: End session
+      description: Ends the session. Only the host can end their session.
+      operationId: endSession
+      security:
+        - nextAuth: []
+      responses:
+        '200':
+          description: Session ended
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  session:
+                    $ref: '#/components/schemas/Session'
+        '403':
+          description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: NOT_HOST
+                message: 호스트만 세션을 종료할 수 있습니다
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/sessions/{sessionId}/join:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+
+    post:
+      tags: [Guest]
+      summary: Join session
+      description: |
+        Join a session as a guest.
+        Requires guest_id header (browser UUID) and nickname in body.
+      operationId: joinSession
+      security:
+        - guestId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nickname]
+              properties:
+                nickname:
+                  type: string
+                  minLength: 2
+                  maxLength: 20
+                  description: Guest's display name
+                  example: "게스트1"
+      responses:
+        '201':
+          description: Successfully joined session
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  participant:
+                    $ref: '#/components/schemas/Participant'
+                  session:
+                    $ref: '#/components/schemas/SessionPublicInfo'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                nicknameRequired:
+                  value:
+                    error: NICKNAME_REQUIRED
+                    message: 닉네임을 입력해주세요
+                nicknameTooShort:
+                  value:
+                    error: NICKNAME_TOO_SHORT
+                    message: 닉네임은 2자 이상이어야 합니다
+                nicknameTooLong:
+                  value:
+                    error: NICKNAME_TOO_LONG
+                    message: 닉네임은 20자 이하여야 합니다
+        '403':
+          description: Session is full
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: SESSION_FULL
+                message: 세션이 가득 찼습니다
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Already in another session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorWithSession'
+              example:
+                error: ALREADY_IN_SESSION
+                message: 이미 다른 세션에 참여 중입니다
+                session:
+                  id: "550e8400-e29b-41d4-a716-446655440000"
+                  code: "XYZ789"
+        '410':
+          description: Session has ended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/sessions/{sessionId}/leave:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+
+    post:
+      tags: [Guest]
+      summary: Leave session
+      description: Leave the current session voluntarily.
+      operationId: leaveSession
+      security:
+        - guestId: []
+      responses:
+        '200':
+          description: Successfully left session
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+        '404':
+          description: Session or participation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/sessions/{sessionId}/participants:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+
+    get:
+      tags: [Participants]
+      summary: Get participant list
+      description: Returns list of active participants in the session.
+      operationId: getParticipants
+      security:
+        - nextAuth: []
+        - guestId: []
+      responses:
+        '200':
+          description: List of participants
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  participants:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Participant'
+                  count:
+                    type: integer
+                    example: 5
+                  maxParticipants:
+                    type: integer
+                    example: 20
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/sessions/{sessionId}/participants/{participantId}:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+      - name: participantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Participant ID to remove
+
+    delete:
+      tags: [Participants]
+      summary: Remove participant
+      description: Remove a guest from the session. Only the host can remove guests.
+      operationId: removeParticipant
+      security:
+        - nextAuth: []
+      responses:
+        '200':
+          description: Participant removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+        '403':
+          description: Not authorized or cannot remove host
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notHost:
+                  value:
+                    error: NOT_HOST
+                    message: 호스트만 참여자를 내보낼 수 있습니다
+                cannotRemoveHost:
+                  value:
+                    error: CANNOT_REMOVE_HOST
+                    message: 호스트는 내보낼 수 없습니다
+        '404':
+          description: Session or participant not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    nextAuth:
+      type: apiKey
+      in: cookie
+      name: next-auth.session-token
+      description: NextAuth.js session cookie
+
+    guestId:
+      type: apiKey
+      in: header
+      name: X-Guest-ID
+      description: Browser UUID for guest identification
+
+  parameters:
+    sessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Session ID
+
+  schemas:
+    Session:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        code:
+          type: string
+          pattern: ^[A-HJ-NP-Z2-9]{6}$
+          example: "ABC123"
+        host_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [active, ended]
+          example: active
+        created_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_activity_at:
+          type: string
+          format: date-time
+
+    SessionSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        status:
+          type: string
+          enum: [active, ended]
+        created_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        participant_count:
+          type: integer
+          example: 5
+
+    SessionPublicInfo:
+      type: object
+      description: Session info visible to guests
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        status:
+          type: string
+          enum: [active, ended]
+        participant_count:
+          type: integer
+          example: 5
+        max_participants:
+          type: integer
+          example: 20
+        host_nickname:
+          type: string
+          example: "DJ 현"
+
+    SessionWithParticipants:
+      allOf:
+        - $ref: '#/components/schemas/Session'
+        - type: object
+          properties:
+            participants:
+              type: array
+              items:
+                $ref: '#/components/schemas/Participant'
+
+    Participant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        nickname:
+          type: string
+          minLength: 2
+          maxLength: 20
+          example: "게스트1"
+        role:
+          type: string
+          enum: [host, guest]
+          example: guest
+        joined_at:
+          type: string
+          format: date-time
+        is_current_user:
+          type: boolean
+          description: Whether this participant is the requesting user
+          example: false
+
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: Error code
+          example: SESSION_NOT_FOUND
+        message:
+          type: string
+          description: Human-readable error message (Korean)
+          example: 세션을 찾을 수 없습니다
+
+    ErrorWithSession:
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          properties:
+            session:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                code:
+                  type: string
